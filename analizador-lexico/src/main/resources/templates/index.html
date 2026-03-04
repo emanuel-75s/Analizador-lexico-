@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Analizador Léxico - Java</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #1e1e2e; color: #cdd6f4; }
+
+        header {
+            background: #313244; padding: 20px 40px;
+            border-bottom: 3px solid #89b4fa;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        header h1 { color: #89b4fa; font-size: 1.5rem; }
+        header p  { color: #a6adc8; font-size: 0.85rem; }
+
+        .container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px 40px; }
+
+        .panel { background: #313244; border-radius: 10px; padding: 20px; }
+        .panel h2 { color: #89b4fa; margin-bottom: 12px; font-size: 1rem; }
+
+        textarea {
+            width: 100%; height: 300px; background: #1e1e2e;
+            color: #cdd6f4; border: 1px solid #45475a;
+            border-radius: 6px; padding: 12px;
+            font-family: 'Courier New', monospace; font-size: 13px; resize: vertical;
+        }
+
+        .btn-group { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+
+        button {
+            padding: 10px 20px; border: none; border-radius: 6px;
+            cursor: pointer; font-weight: bold; font-size: 0.9rem; transition: 0.2s;
+        }
+        .btn-primary   { background: #89b4fa; color: #1e1e2e; }
+        .btn-secondary { background: #45475a; color: #cdd6f4; }
+        .btn-success   { background: #a6e3a1; color: #1e1e2e; }
+        .btn-danger    { background: #f38ba8; color: #1e1e2e; }
+        button:hover   { opacity: 0.85; }
+
+        .tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+        .tab {
+            padding: 8px 16px; border-radius: 6px; cursor: pointer;
+            background: #45475a; color: #cdd6f4; border: none; font-size: 0.85rem;
+        }
+        .tab.active { background: #89b4fa; color: #1e1e2e; font-weight: bold; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        th { background: #45475a; color: #89b4fa; padding: 8px 10px; text-align: left; }
+        td { padding: 7px 10px; border-bottom: 1px solid #313244; }
+        tr:hover td { background: #3a3a52; }
+
+        .badge {
+            display: inline-block; padding: 2px 8px; border-radius: 12px;
+            font-size: 0.75rem; font-weight: bold;
+        }
+        .RESERVADA      { background: #cba6f7; color: #1e1e2e; }
+        .IDENTIFICADOR  { background: #89b4fa; color: #1e1e2e; }
+        .LITERAL_ENTERO,.LITERAL_DOUBLE,.LITERAL_FLOAT,
+        .LITERAL_LONG,.LITERAL_BOOL,.LITERAL_NULL { background: #fab387; color: #1e1e2e; }
+        .LITERAL_STRING,.LITERAL_CHAR { background: #a6e3a1; color: #1e1e2e; }
+        .OPERADOR       { background: #f9e2af; color: #1e1e2e; }
+        .PUNTUACION     { background: #94e2d5; color: #1e1e2e; }
+        .ERROR          { background: #f38ba8; color: #1e1e2e; }
+
+        .stats { display: flex; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+        .stat-card {
+            background: #1e1e2e; border-radius: 8px; padding: 10px 16px;
+            text-align: center; min-width: 80px;
+        }
+        .stat-card .num  { font-size: 1.6rem; font-weight: bold; color: #89b4fa; }
+        .stat-card .lbl  { font-size: 0.72rem; color: #a6adc8; }
+        .error-item { background: #f38ba822; border-left: 3px solid #f38ba8;
+                      padding: 8px 12px; margin: 6px 0; border-radius: 4px; font-size: 0.85rem; }
+
+        .loading { text-align: center; padding: 30px; color: #89b4fa; }
+        .empty   { text-align: center; padding: 30px; color: #6c7086; font-style: italic; }
+
+        input[type="file"] { display: none; }
+        .file-label {
+            padding: 10px 20px; background: #45475a; color: #cdd6f4;
+            border-radius: 6px; cursor: pointer; font-size: 0.9rem; font-weight: bold;
+        }
+        .file-label:hover { opacity: 0.85; }
+        #fileNameDisplay { color: #a6adc8; font-size: 0.82rem; align-self: center; }
+
+        .results-panel { grid-column: 1 / -1; }
+
+        @media (max-width: 800px) {
+            .container { grid-template-columns: 1fr; }
+            .results-panel { grid-column: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>Analizador Léxico — Java</h1>
+        <p>Compiladores · Universidad Mariano Gálvez</p>
+    </div>
+</header>
+
+<div class="container">
+
+    <!-- Panel izquierdo: entrada de código -->
+    <div class="panel">
+        <h2>Código Fuente Java</h2>
+        <textarea id="codigoFuente" placeholder="Pega aquí tu código Java...
+Ejemplo:
+public class Main {
+    public static void main(String[] args) {
+        int x = 42;
+        System.out.println(x);
+    }
+}"></textarea>
+        <div class="btn-group">
+            <button class="btn-primary" onclick="analizarTexto()"> Analizar</button>
+            <button class="btn-secondary" onclick="limpiar()"> Limpiar</button>
+            <label class="file-label" for="archivoInput"> Cargar .txt</label>
+            <input type="file" id="archivoInput" accept=".txt,.java" onchange="analizarArchivo(this)">
+            <span id="fileNameDisplay"></span>
+        </div>
+    </div>
+
+    <!-- Panel derecho: info -->
+    <div class="panel">
+        <h2> Categorías de Tokens</h2>
+        <table>
+            <tr><th>Categoría</th><th>Ejemplo</th></tr>
+            <tr><td><span class="badge RESERVADA">RESERVADA</span></td><td>public, class, if, for</td></tr>
+            <tr><td><span class="badge IDENTIFICADOR">IDENTIFICADOR</span></td><td>miVariable, MiClase</td></tr>
+            <tr><td><span class="badge LITERAL_ENTERO">LITERAL</span></td><td>42, 3.14, "hola", true</td></tr>
+            <tr><td><span class="badge OPERADOR">OPERADOR</span></td><td>+, ==, &&, +=</td></tr>
+            <tr><td><span class="badge PUNTUACION">PUNTUACION</span></td><td>; , { } ( )</td></tr>
+            <tr><td><span class="badge ERROR">ERROR</span></td><td>Carácter no válido</td></tr>
+        </table>
+    </div>
+
+    <!-- Panel de resultados (ancho completo) -->
+    <div class="panel results-panel" id="resultPanel" style="display:none">
+        <div class="stats" id="statsBar"></div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('tabTokens',this)"> Tokens</button>
+            <button class="tab" onclick="showTab('tabSimbolos',this)"> Tabla de Símbolos</button>
+            <button class="tab" onclick="showTab('tabErrores',this)"> Errores</button>
+        </div>
+
+        <!-- Tabla de tokens -->
+        <div class="tab-content active" id="tabTokens">
+            <div class="btn-group" style="margin-bottom:12px">
+                <button class="btn-success" onclick="exportarTxt()"> Exportar .txt</button>
+            </div>
+            <div style="max-height:400px; overflow-y:auto;">
+                <table id="tablaTokens">
+                    <thead><tr><th>#</th><th>Lexema</th><th>Token</th><th>Línea</th><th>Columna</th></tr></thead>
+                    <tbody id="bodyTokens"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tabla de símbolos -->
+        <div class="tab-content" id="tabSimbolos">
+            <div style="max-height:400px; overflow-y:auto;">
+                <table id="tablaSimbolos">
+                    <thead><tr><th>#</th><th>Identificador</th><th>Línea</th><th>Columna</th></tr></thead>
+                    <tbody id="bodySimbolos"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Errores -->
+        <div class="tab-content" id="tabErrores">
+            <div id="listaErrores"></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+let ultimoResultado = null;
+
+async function analizarTexto() {
+    const codigo = document.getElementById('codigoFuente').value.trim();
+    if (!codigo) { alert('Por favor escribe o pega código Java primero.'); return; }
+
+    mostrarCargando();
+    const form = new FormData();
+    form.append('codigo', codigo);
+
+    const res = await fetch('/analizar', { method: 'POST', body: form });
+    const data = await res.json();
+    ultimoResultado = data;
+    renderResultado(data);
+}
+
+async function analizarArchivo(input) {
+    const file = input.files[0];
+    if (!file) return;
+    document.getElementById('fileNameDisplay').textContent = file.name;
+
+    mostrarCargando();
+    const form = new FormData();
+    form.append('archivo', file);
+
+    const res = await fetch('/analizarArchivo', { method: 'POST', body: form });
+    const data = await res.json();
+    ultimoResultado = data;
+    renderResultado(data);
+}
+
+function mostrarCargando() {
+    document.getElementById('resultPanel').style.display = 'block';
+    document.getElementById('bodyTokens').innerHTML =
+        '<tr><td colspan="5" class="loading">⏳ Analizando...</td></tr>';
+}
+
+function renderResultado(data) {
+    document.getElementById('resultPanel').style.display = 'block';
+
+    // Stats
+    const stats = [
+        { num: data.totalTokens || 0,   lbl: 'Tokens' },
+        { num: (data.tablaSimbolos||[]).length, lbl: 'Identificadores' },
+        { num: data.totalErrores || 0,  lbl: 'Errores' },
+    ];
+    document.getElementById('statsBar').innerHTML = stats.map(s =>
+        `<div class="stat-card"><div class="num">${s.num}</div><div class="lbl">${s.lbl}</div></div>`
+    ).join('');
+
+    // Tokens
+    const bt = document.getElementById('bodyTokens');
+    if (!data.tokens || data.tokens.length === 0) {
+        bt.innerHTML = '<tr><td colspan="5" class="empty">No se encontraron tokens.</td></tr>';
+    } else {
+        bt.innerHTML = data.tokens.map((t, i) =>
+            `<tr>
+                <td>${i+1}</td>
+                <td><code>${escHtml(t.lexema)}</code></td>
+                <td><span class="badge ${t.tipo}">${t.tipo}</span></td>
+                <td>${t.linea}</td>
+                <td>${t.columna}</td>
+            </tr>`
+        ).join('');
+    }
+
+    // Tabla de símbolos
+    const bs = document.getElementById('bodySimbolos');
+    const simbolos = data.tablaSimbolos || [];
+    if (simbolos.length === 0) {
+        bs.innerHTML = '<tr><td colspan="4" class="empty">No se encontraron identificadores.</td></tr>';
+    } else {
+        bs.innerHTML = simbolos.map((s, i) =>
+            `<tr>
+                <td>${i+1}</td>
+                <td><code>${escHtml(s.lexema)}</code></td>
+                <td>${s.linea}</td>
+                <td>${s.columna}</td>
+            </tr>`
+        ).join('');
+    }
+
+    // Errores
+    const le = document.getElementById('listaErrores');
+    const errores = data.errores || [];
+    if (errores.length === 0) {
+        le.innerHTML = '<div class="empty">✅ No se encontraron errores léxicos.</div>';
+    } else {
+        le.innerHTML = errores.map(e => `<div class="error-item">❌ ${escHtml(e)}</div>`).join('');
+    }
+}
+
+function showTab(id, btn) {
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+}
+
+function limpiar() {
+    document.getElementById('codigoFuente').value = '';
+    document.getElementById('resultPanel').style.display = 'none';
+    document.getElementById('fileNameDisplay').textContent = '';
+    ultimoResultado = null;
+}
+
+function exportarTxt() {
+    if (!ultimoResultado || !ultimoResultado.tokens) return;
+    let contenido = 'REPORTE DE TOKENS - ANALIZADOR LÉXICO\n';
+    contenido += '======================================\n\n';
+    contenido += `N°\tLEXEMA\t\tTOKEN\t\tLÍNEA\tCOLUMNA\n`;
+    contenido += '----------------------------------------------\n';
+    ultimoResultado.tokens.forEach((t, i) => {
+        contenido += `${i+1}\t${t.lexema}\t\t${t.tipo}\t\t${t.linea}\t${t.columna}\n`;
+    });
+    contenido += '\n\nTABLA DE SÍMBOLOS\n=================\n';
+    (ultimoResultado.tablaSimbolos || []).forEach((s, i) => {
+        contenido += `${i+1}\t${s.lexema}\t\tLínea:${s.linea}\tCol:${s.columna}\n`;
+    });
+    contenido += '\n\nERRORES LÉXICOS\n===============\n';
+    (ultimoResultado.errores || []).forEach(e => { contenido += e + '\n'; });
+
+    const blob = new Blob([contenido], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'reporte_tokens.txt';
+    a.click();
+}
+
+function escHtml(str) {
+    return String(str)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
